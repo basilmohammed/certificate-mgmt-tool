@@ -1,257 +1,671 @@
-import { useEffect, useState } from 'react';
-import { Download, Eye, FileSpreadsheet, Play, Settings, ScrollText } from 'lucide-react';
-import { type AppSettings, fetchLivePreviewBlob, fetchProfiles, fetchSettings, type Profile, startBatchJob, type StudentRow, uploadExcel } from './api/client';
+import React, { useEffect, useMemo, useState } from 'react';
+import { fetchLivePreviewBlob, fetchProfiles, fetchSettings, saveSettings, startBatchJob, uploadExcel, uploadProfileTemplate } from './api/client';
 import { DataGrid } from './components/DataGrid';
-import { PreviewModal } from './components/PreviewModal';
-import { SettingsModal } from './components/SettingsModal';
-import './App.css';
+import { PreloaderOverlay } from './components/PreloaderOverlay';
+import { Sidebar } from './components/Sidebar';
+import type { DataRow, DocType, InputMode, PagePreset, Profile } from './types';
 
-interface JobProgress {
-  jobId: string;
-  status: 'running' | 'completed' | 'failed';
-  percentage: number;
-  stage: string;
-  message: string;
+function createEmptyRow(profile: Profile, rowId: number): DataRow {
+  const row: DataRow = { _row_id: rowId, _selected: true };
+  profile.required_columns.forEach((col) => {
+    row[col] = col === 'NAME OF PROJECT' ? profile.project_code : '';
+  });
+  return row;
 }
 
 export default function App() {
+  // Navigation & Profiles
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [activeDocType, setActiveDocType] = useState<DocType>('certificate');
   const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [settings, setSettings] = useState<AppSettings | null>(null);
-  const [selectedProfileId, setSelectedProfileId] = useState('');
-  const [columns, setColumns] = useState<string[]>([]);
-  const [rows, setRows] = useState<StudentRow[]>([]);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
-  const [imgVersion, setImgVersion] = useState(0);
-  const [job, setJob] = useState<JobProgress | null>(null);
+  const [selectedProfileId, setSelectedProfileId] = useState<string>('');
 
-  const loadConfig = async () => {
-    const [pData, sData] = await Promise.all([fetchProfiles(), fetchSettings()]);
-    setProfiles(pData.profiles);
-    setSettings(sData);
-    if (!selectedProfileId && pData.profiles.length > 0) {
-      setSelectedProfileId(pData.profiles[0].id);
+  // Settings & Presets
+  const [presets, setPresets] = useState<PagePreset[]>([]);
+  const [activePresetId, setActivePresetId] = useState<string>('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'page' | 'template'>('page');
+
+  // Dual Input & Grid State
+  const [inputMode, setInputMode] = useState<InputMode>('excel');
+  const [rows, setRows] = useState<DataRow[]>([]);
+  const [nextRowId, setNextRowId] = useState(1);
+
+  // UI Feedback, Preview & Batch Job State
+  const [loadingMsg, setLoadingMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [jobState, setJobState] = useState<{
+    jobId: string;
+    percentage: number;
+    stage: string;
+    message: string;
+    status: string;
+  } | null>(null);
+
+  const loadInitialData = async () => {
+    setLoadingMsg('Loading workspace...');
+    try {
+      const [profRes, setRes] = await Promise.all([fetchProfiles(), fetchSettings()]);
+      const loadedProfiles: Profile[] = profRes.profiles || [];
+      setProfiles(loadedProfiles);
+      setPresets(setRes.presets || []);
+      setActivePresetId(setRes.active_preset_id || setRes.presets?.[0]?.id || '');
+
+      const firstInModule = loadedProfiles.find((p) => p.doc_type === activeDocType);
+      if (firstInModule) setSelectedProfileId(firstInModule.id);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to initialize application.');
+    } finally {
+      setLoadingMsg(null);
     }
-    setImgVersion((v) => v + 1);
   };
 
   useEffect(() => {
-    loadConfig().catch((err) => setErrorMsg(err.message));
+    loadInitialData();
   }, []);
 
-  const selectedProfile = profiles.find((p) => p.id === selectedProfileId);
-  const activePreset = settings?.presets.find((p) => p.id === settings.active_preset_id);
+  const moduleProfiles = useMemo(
+    () => profiles.filter((p) => p.doc_type === activeDocType),
+    [profiles, activeDocType]
+  );
 
-  const handleExcelUpload = async (file: File | undefined) => {
-    if (!file || !selectedProfileId) return;
-    setErrorMsg('');
-    setJob(null);
-    try {
-      const data = await uploadExcel(selectedProfileId, file);
-      setColumns(data.columns);
-      setRows(data.rows);
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Upload failed');
+  const activeProfile = useMemo(
+    () => profiles.find((p) => p.id === selectedProfileId) || moduleProfiles[0] || null,
+    [profiles, selectedProfileId, moduleProfiles]
+  );
+
+  const activePreset = useMemo(
+    () => presets.find((p) => p.id === activePresetId) || presets[0] || null,
+    [presets, activePresetId]
+  );
+
+  const handleSelectDocType = (docType: DocType) => {
+    setActiveDocType(docType);
+    const first = profiles.find((p) => p.doc_type === docType);
+    if (first) setSelectedProfileId(first.id);
+    setRows([]);
+    setErrorMsg(null);
+    setJobState(null);
+  };
+
+  const handleSelectProfile = (profileId: string) => {
+    setSelectedProfileId(profileId);
+    setErrorMsg(null);
+    setJobState(null);
+    const target = profiles.find((p) => p.id === profileId);
+    if (inputMode === 'manual' && target) {
+      setRows([createEmptyRow(target, 1)]);
+      setNextRowId(2);
+    } else {
+      setRows([]);
     }
   };
 
+  const handleSwitchInputMode = (mode: InputMode) => {
+    setInputMode(mode);
+    setErrorMsg(null);
+    setJobState(null);
+    if (mode === 'manual' && activeProfile) {
+      setRows([createEmptyRow(activeProfile, 1)]);
+      setNextRowId(2);
+    } else {
+      setRows([]);
+    }
+  };
+
+  // Excel Upload
+  const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeProfile) return;
+    e.target.value = '';
+    setErrorMsg(null);
+    setJobState(null);
+    setLoadingMsg('Parsing and filtering Excel records...');
+    try {
+      const res = await uploadExcel(activeProfile.id, file);
+      const loadedRows: DataRow[] = res.rows || [];
+      setRows(loadedRows);
+      setNextRowId(loadedRows.length + 1);
+      if (loadedRows.length === 0) {
+        setErrorMsg(`No rows matched project code "${activeProfile.project_code}".`);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setLoadingMsg(null);
+    }
+  };
+
+  // Grid Handlers
+  const handleUpdateCell = (rowId: number, col: string, value: string) => {
+    setRows((prev) => prev.map((r) => (r._row_id === rowId ? { ...r, [col]: value } : r)));
+  };
+
+  const handleToggleRow = (rowId: number) => {
+    setRows((prev) =>
+      prev.map((r) => (r._row_id === rowId ? { ...r, _selected: !r._selected } : r))
+    );
+  };
+
+  const handleToggleAll = (checked: boolean) => {
+    setRows((prev) => prev.map((r) => ({ ...r, _selected: checked })));
+  };
+
+  const handleInsertRowAfter = (afterRowId: number) => {
+    if (!activeProfile) return;
+    const newRow = createEmptyRow(activeProfile, nextRowId);
+    setNextRowId((id) => id + 1);
+    setRows((prev) => {
+      const idx = prev.findIndex((r) => r._row_id === afterRowId);
+      if (idx === -1) return [...prev, newRow];
+      const copy = [...prev];
+      copy.splice(idx + 1, 0, newRow);
+      return copy;
+    });
+  };
+
+  const handleRemoveRow = (rowId: number) => {
+    setRows((prev) => prev.filter((r) => r._row_id !== rowId));
+  };
+
+  // 1-Record Live Preview (groups all subject rows for Mark List)
   const handleLivePreview = async () => {
-    const firstChecked = rows.find((r) => r._selected);
-    if (!firstChecked || !selectedProfileId) return;
-    setErrorMsg('');
+    if (!activeProfile) return;
+    const checked = rows.filter((r) => r._selected);
+    if (checked.length === 0) {
+      setErrorMsg('Please select at least one row to preview.');
+      return;
+    }
+
+    let previewRows: DataRow[] = [checked[0]];
+    if (activeProfile.grouped_by) {
+      const groupVal = String(checked[0][activeProfile.grouped_by] ?? '').trim();
+      if (groupVal) {
+        previewRows = checked.filter(
+          (r) => String(r[activeProfile.grouped_by!] ?? '').trim() === groupVal
+        );
+      }
+    }
+
+    setErrorMsg(null);
+    setLoadingMsg('Generating 1-Record Live Preview...');
     try {
-      const url = await fetchLivePreviewBlob(selectedProfileId, firstChecked);
-      setPreviewUrl(url);
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Preview failed');
+      const blob = await fetchLivePreviewBlob(activeProfile.id, previewRows);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(URL.createObjectURL(blob));
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setLoadingMsg(null);
     }
   };
 
+  // Batch Generation + SSE Progress
   const handleGenerateBatch = async () => {
-    if (!selectedProfileId) return;
-    setErrorMsg('');
+    if (!activeProfile) return;
+    const checked = rows.filter((r) => r._selected);
+    if (checked.length === 0) {
+      setErrorMsg('Please select at least one row to generate.');
+      return;
+    }
+
+    setErrorMsg(null);
+    setLoadingMsg('Starting batch job...');
     try {
-      const jobId = await startBatchJob(selectedProfileId, rows);
-      setJob({
-        jobId,
+      const { job_id } = await startBatchJob(activeProfile.id, rows);
+      setLoadingMsg(null);
+      setJobState({
+        jobId: job_id,
+        percentage: 0,
+        stage: 'queued',
+        message: 'Queued...',
         status: 'running',
-        percentage: 1,
-        stage: 'Queued',
-        message: 'Starting batch job...',
       });
 
-      const es = new EventSource(`/api/jobs/${jobId}/events`);
-      es.addEventListener('progress', (event) => {
-        const data = JSON.parse((event as MessageEvent).data);
-        setJob({
-          jobId,
-          status: data.status,
-          percentage: data.percentage,
-          stage: data.stage,
-          message: data.message,
+      const evtSource = new EventSource(`/api/jobs/${job_id}/events`);
+      evtSource.onmessage = (event) => {
+        const payload = JSON.parse(event.data);
+        setJobState({
+          jobId: job_id,
+          percentage: payload.percentage ?? 0,
+          stage: payload.stage ?? '',
+          message: payload.message ?? '',
+          status: payload.status ?? 'running',
         });
-        if (data.status === 'completed' || data.status === 'failed') {
-          es.close();
+        if (payload.status === 'completed' || payload.status === 'failed') {
+          evtSource.close();
+          if (payload.status === 'failed') {
+            setErrorMsg(payload.error || 'Batch generation failed.');
+          }
         }
-      });
-      es.onerror = () => {
-        es.close();
       };
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not start batch');
+      evtSource.onerror = () => {
+        evtSource.close();
+      };
+    } catch (err: any) {
+      setLoadingMsg(null);
+      setErrorMsg(err.message);
     }
   };
+
+  // Template Upload (used by First-Time Prompt & Settings)
+  const handleTemplateUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeProfile) return;
+    e.target.value = '';
+    setLoadingMsg('Uploading template image...');
+    setErrorMsg(null);
+    try {
+      await uploadProfileTemplate(activeProfile.id, file);
+      const profRes = await fetchProfiles();
+      setProfiles(profRes.profiles || []);
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setLoadingMsg(null);
+    }
+  };
+
+  const handleOrientationChange = async (orientation: 'portrait' | 'landscape') => {
+    if (!activeProfile) return;
+    setLoadingMsg('Updating orientation...');
+    try {
+      await fetch(`/api/profiles/${activeProfile.id}/orientation`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orientation }),
+      });
+      const profRes = await fetchProfiles();
+      setProfiles(profRes.profiles || []);
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setLoadingMsg(null);
+    }
+  };
+
+  const handleResetProfile = async () => {
+    if (!activeProfile) return;
+    setLoadingMsg('Resetting profile overrides...');
+    try {
+      await fetch(`/api/profiles/${activeProfile.id}/reset`, { method: 'POST' });
+      const profRes = await fetchProfiles();
+      setProfiles(profRes.profiles || []);
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setLoadingMsg(null);
+    }
+  };
+
+  const handleSavePresetChanges = async (updatedPreset: PagePreset) => {
+    const nextPresets = presets.map((p) => (p.id === updatedPreset.id ? updatedPreset : p));
+    setPresets(nextPresets);
+    await saveSettings({ active_preset_id: updatedPreset.id, presets: nextPresets });
+  };
+
+  const checkedCount = rows.filter((r) => r._selected).length;
 
   return (
-    <div className="app-shell">
-      <header className="top-bar">
-        <div>
-          <h1>Certificate Management Tool</h1>
-          {activePreset && (
-            <span className="badge">
-              {activePreset.name} ({activePreset.width}×{activePreset.height} {activePreset.unit}) |
-              Offset: X {activePreset.offset_x_mm}mm, Y {activePreset.offset_y_mm}mm
-            </span>
-          )}
-        </div>
-        <div className="btn-group">
-          <button type="button" className="btn-secondary" onClick={() => setShowSettings(true)}>
-            <Settings size={16} /> Settings
-          </button>
-          <a href="/api/logs/download" className="btn-secondary link-btn">
-            <ScrollText size={16} /> Logs
-          </a>
-        </div>
-      </header>
+    <div className="min-h-screen flex bg-slate-100 text-slate-800">
+      <PreloaderOverlay visible={Boolean(loadingMsg)} message={loadingMsg || ''} />
 
-      {errorMsg && <div className="error-banner">{errorMsg}</div>}
+      {/* Collapsible Left Navigation */}
+      <Sidebar
+        activeDocType={activeDocType}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        onSelectDocType={handleSelectDocType}
+      />
 
-      {/* Step 1: Profile Selector + Sample Preview */}
-      <section className="card profile-split">
-        <div>
-          <h2>1. Select Certificate Profile</h2>
-          <div className="profile-list">
-            {profiles.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={p.id === selectedProfileId ? 'profile-item active' : 'profile-item'}
-                onClick={() => {
-                  setSelectedProfileId(p.id);
-                  setRows([]);
-                  setJob(null);
-                }}
-              >
-                <strong>{p.name}</strong>
-                <small>Courses: {p.target_courses.join(', ')}</small>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {selectedProfile && (
-          <div className="sample-box">
-            <h3>Sample Template Preview</h3>
-            <img
-              src={`/api/profiles/${selectedProfile.id}/template-image?v=${imgVersion}`}
-              alt="No stationery image uploaded yet"
-              className="sample-img"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = 'none';
-              }}
-            />
-            <p className="muted">
-              Orientation: <strong>{selectedProfile.overrides?.orientation || selectedProfile.default_orientation}</strong>
-              <br />
-              Required Columns: {selectedProfile.required_columns.join(', ')}
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar */}
+        <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between">
+          <div>
+            <h1 className="text-lg font-bold text-slate-900">Document & Certificate Studio</h1>
+            <p className="text-xs text-slate-500">
+              Pre-printed stationery matter generator • {activeProfile?.name || 'Select a board'}
             </p>
           </div>
-        )}
-      </section>
-
-      {/* Step 2: Upload Excel */}
-      <section className="card upload-bar">
-        <div>
-          <h2>2. Upload Master Excel (.xlsx)</h2>
-          <p className="muted">Only records matching the selected profile will be loaded.</p>
-        </div>
-        <label className="btn-primary file-btn">
-          <FileSpreadsheet size={18} /> Choose Excel File
-          <input
-            type="file"
-            accept=".xlsx,.xls"
-            hidden
-            onChange={(e) => handleExcelUpload(e.target.files?.[0])}
-          />
-        </label>
-      </section>
-
-      {/* Step 3: Editable Grid + Actions */}
-      {rows.length > 0 && (
-        <>
-          <DataGrid columns={columns} rows={rows} onChangeRows={setRows} />
-
-          <section className="card action-bar">
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={!rows.some((r) => r._selected)}
-              onClick={handleLivePreview}
+          <div className="flex items-center gap-3">
+            <a
+              href="/api/logs/download"
+              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-50"
             >
-              <Eye size={16} /> 1-Record Live Preview
-            </button>
-
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={!rows.some((r) => r._selected) || job?.status === 'running'}
-              onClick={handleGenerateBatch}
-            >
-              <Play size={16} /> Generate Matter-Only PDF & Final Proof (.zip)
-            </button>
-          </section>
-        </>
-      )}
-
-      {/* Real-Time Progress Bar */}
-      {job && (
-        <section className="card">
-          <div className="progress-header">
-            <strong>{job.stage}</strong>
-            <span>{job.percentage}%</span>
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${job.percentage}%` }} />
-          </div>
-          <p className="muted">{job.message}</p>
-
-          {job.status === 'completed' && (
-            <a href={`/api/jobs/${job.jobId}/download`} className="btn-primary link-btn">
-              <Download size={16} /> Download Batch (.zip)
+              Download Logs
             </a>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 text-white hover:bg-slate-700"
+            >
+              ⚙️ Settings
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-6 space-y-5 overflow-y-auto">
+          {errorMsg && (
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-lg text-sm flex justify-between items-center">
+              <span>{errorMsg}</span>
+              <button type="button" onClick={() => setErrorMsg(null)} className="font-bold ml-4">
+                ✕
+              </button>
+            </div>
           )}
-        </section>
-      )}
 
-      {showSettings && settings && (
-        <SettingsModal
-          settings={settings}
-          profiles={profiles}
-          selectedProfileId={selectedProfileId}
-          onClose={() => setShowSettings(false)}
-          onSaved={loadConfig}
-        />
-      )}
+          {/* Board Selector */}
+          <section className="bg-white p-4 rounded-xl border border-slate-200">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+              1. Select Board ({activeDocType.replace('_', ' ')})
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {moduleProfiles.map((prof) => {
+                const isSelected = activeProfile?.id === prof.id;
+                return (
+                  <button
+                    key={prof.id}
+                    type="button"
+                    onClick={() => handleSelectProfile(prof.id)}
+                    className={`p-3 rounded-lg border text-left transition-all ${isSelected
+                      ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-200'
+                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                      }`}
+                  >
+                    <div className="font-semibold text-sm text-slate-900">{prof.board}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {prof.has_template ? 'Template ready' : 'No template configured'}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
+          {/* First-Time Template Prompt */}
+          {activeProfile && !activeProfile.has_template && (
+            <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-sm text-amber-900">
+                <strong>Template not configured for {activeProfile.name}:</strong> Please upload a
+                scanned stationery image (.png / .jpg) so you can verify alignment with 1-Record
+                Live Preview.
+              </div>
+              <label className="px-4 py-2 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 cursor-pointer shrink-0 text-center">
+                Upload Template
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="hidden"
+                  onChange={handleTemplateUpload}
+                />
+              </label>
+            </div>
+          )}
+
+          {/* Dual Data Input Controls */}
+          {activeProfile && (
+            <section className="bg-white p-4 rounded-xl border border-slate-200 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchInputMode('excel')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold ${inputMode === 'excel'
+                      ? 'bg-white shadow text-slate-900'
+                      : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                  >
+                    Excel Import
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchInputMode('manual')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold ${inputMode === 'manual'
+                      ? 'bg-white shadow text-slate-900'
+                      : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                  >
+                    Manual Entry
+                  </button>
+                </div>
+
+                {inputMode === 'excel' && (
+                  <label className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 cursor-pointer">
+                    Upload Master Excel (.xlsx)
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls"
+                      className="hidden"
+                      onChange={handleExcelUpload}
+                    />
+                  </label>
+                )}
+              </div>
+
+              <DataGrid
+                columns={activeProfile.required_columns}
+                rows={rows}
+                inputMode={inputMode}
+                onUpdateCell={handleUpdateCell}
+                onToggleRow={handleToggleRow}
+                onToggleAll={handleToggleAll}
+                onInsertRowAfter={handleInsertRowAfter}
+                onRemoveRow={handleRemoveRow}
+              />
+
+              {/* Action Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <div className="text-xs text-slate-500">
+                  Selected: <strong>{checkedCount}</strong> of {rows.length} row(s) • Active Preset:{' '}
+                  <strong>{activePreset?.name}</strong>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleLivePreview}
+                    disabled={checkedCount === 0}
+                    className="px-4 py-2 rounded-lg border border-blue-600 text-blue-600 text-xs font-semibold hover:bg-blue-50 disabled:opacity-40"
+                  >
+                    1-Record Live Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGenerateBatch}
+                    disabled={checkedCount === 0}
+                    className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-40"
+                  >
+                    Generate Matter-Only PDF (.zip)
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* SSE Batch Progress Bar */}
+          {jobState && (
+            <section className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
+              <div className="flex justify-between text-xs font-medium">
+                <span>
+                  {jobState.stage.toUpperCase()} — {jobState.message}
+                </span>
+                <span>{jobState.percentage}%</span>
+              </div>
+              <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-emerald-600 transition-all duration-300"
+                  style={{ width: `${jobState.percentage}%` }}
+                />
+              </div>
+              {jobState.status === 'completed' && (
+                <div className="pt-2">
+                  <a
+                    href={`/api/jobs/${jobState.jobId}/download`}
+                    className="inline-block px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                  >
+                    Download Final .zip Archive
+                  </a>
+                </div>
+              )}
+            </section>
+          )}
+        </main>
+      </div>
+
+      {/* 1-Record Live Preview Modal */}
       {previewUrl && (
-        <PreviewModal
-          pdfUrl={previewUrl}
-          onClose={() => {
-            URL.revokeObjectURL(previewUrl);
-            setPreviewUrl(null);
-          }}
-        />
+        <div className="fixed inset-0 z-40 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col">
+            <div className="px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+              <h3 className="text-sm font-semibold">1-Record Live Preview (Alignment Check)</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  URL.revokeObjectURL(previewUrl);
+                  setPreviewUrl(null);
+                }}
+                className="text-sm font-bold text-slate-500 hover:text-slate-800"
+              >
+                ✕ Close
+              </button>
+            </div>
+            <iframe src={previewUrl} title="Live Preview" className="flex-1 w-full rounded-b-xl" />
+          </div>
+        </div>
+      )}
+
+      {/* Settings Modal */}
+      {settingsOpen && activeProfile && activePreset && (
+        <div className="fixed inset-0 z-40 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg p-5 space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-200 pb-3">
+              <h3 className="text-base font-bold">Settings</h3>
+              <button type="button" onClick={() => setSettingsOpen(false)} className="font-bold">
+                ✕
+              </button>
+            </div>
+
+            <div className="flex gap-2 border-b border-slate-200 pb-2">
+              <button
+                type="button"
+                onClick={() => setSettingsTab('page')}
+                className={`px-3 py-1.5 rounded text-xs font-semibold ${settingsTab === 'page' ? 'bg-blue-600 text-white' : 'bg-slate-100'
+                  }`}
+              >
+                Page Setup & Offsets
+              </button>
+              <button
+                type="button"
+                onClick={() => setSettingsTab('template')}
+                className={`px-3 py-1.5 rounded text-xs font-semibold ${settingsTab === 'template' ? 'bg-blue-600 text-white' : 'bg-slate-100'
+                  }`}
+              >
+                Template & Orientation
+              </button>
+            </div>
+
+            {settingsTab === 'page' ? (
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold mb-1">Active Preset</label>
+                  <select
+                    value={activePreset.id}
+                    onChange={(e) => {
+                      setActivePresetId(e.target.value);
+                      saveSettings({ active_preset_id: e.target.value, presets });
+                    }}
+                    className="w-full border border-slate-300 rounded px-2.5 py-1.5"
+                  >
+                    {presets.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.width}×{p.height} {p.unit})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">Printer Offset X (mm)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={activePreset.offset_x_mm}
+                      onChange={(e) =>
+                        handleSavePresetChanges({
+                          ...activePreset,
+                          offset_x_mm: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-300 rounded px-2.5 py-1.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Printer Offset Y (mm)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={activePreset.offset_y_mm}
+                      onChange={(e) =>
+                        handleSavePresetChanges({
+                          ...activePreset,
+                          offset_y_mm: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-300 rounded px-2.5 py-1.5"
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                <div className="text-slate-600">
+                  Configuring: <strong>{activeProfile.name}</strong>
+                </div>
+                <div className="flex items-center gap-3">
+                  <label className="px-3 py-2 rounded bg-blue-600 text-white font-semibold cursor-pointer">
+                    Upload / Replace Template
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      className="hidden"
+                      onChange={handleTemplateUpload}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleResetProfile}
+                    className="px-3 py-2 rounded border border-slate-300 hover:bg-slate-50"
+                  >
+                    Reset to Default
+                  </button>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Orientation</label>
+                  <div className="flex gap-2">
+                    {(['portrait', 'landscape'] as const).map((orient) => {
+                      const current =
+                        activeProfile.overrides?.orientation || activeProfile.default_orientation;
+                      return (
+                        <button
+                          key={orient}
+                          type="button"
+                          onClick={() => handleOrientationChange(orient)}
+                          className={`px-3 py-1.5 rounded border capitalize ${current === orient
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'border-slate-300'
+                            }`}
+                        >
+                          {orient}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

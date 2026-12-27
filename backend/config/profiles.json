@@ -1,135 +1,380 @@
 {
-  "profiles": [
-    {
-      "id": "smartx_certificate",
-      "name": "Smart-X Certificate",
+  "doc_type_defaults": {
+    "certificate": {
       "filter_column": "NAME OF PROJECT",
-      "target_courses": ["SMARTX", "Smart-X", "Smart X", "smartx", "smart-x", "SMARTX"],
       "required_columns": [
         "REG NUMBER",
         "NAME OF STUDENT",
         "NAME OF PROJECT",
         "NAME OF COURSE",
         "DURATION OF COURSE",
+        "GRADE",
+        "DATE",
         "NAME OF INSTITUTION",
         "PLACE OF INSTITUTION",
         "DISTRICT"
       ],
       "default_orientation": "landscape",
-      "default_page_size": { "width": 297, "height": 210, "unit": "mm" },
-      "default_template": "smartx_blank.png",
-      "overrides": { "template_image": null, "orientation": null },
+      "default_page_size": {
+        "width": 297,
+        "height": 210,
+        "unit": "mm"
+      },
+      "font": {
+        "family": "CormorantGaramond",
+        "fallback": "DejaVuSans"
+      },
       "layout": {
-        "reg_number": { "x_mm": 25, "y_mm": 180, "font_size": 11, "align": "left" },
+        "fields": [
+          {
+            "column": "REG NUMBER",
+            "x_mm": 25,
+            "y_mm": 180,
+            "font_size": 11,
+            "align": "left",
+            "bold": true
+          }
+        ],
         "body_frame": {
           "x_mm": 35,
           "y_mm": 55,
           "width_mm": 227,
           "height_mm": 90,
-          "font_size": 14,
-          "leading": 22,
+          "font_size": 15,
+          "leading": 23,
           "align": "justify",
-          "template": "The Academic Council of Smart - X, (Vocational Training Organization) having duly examined <b>{NAME OF STUDENT}</b> during and after <b>{DURATION OF COURSE}</b> months of study on the specified curriculum and having found the candidate's performance to be <b>A</b> have pleasure in recognising this attainment with the award of this advanced certificate in <b>{NAME OF COURSE}</b> given under our hand and seal on this, the <b>26th December 2026</b> at <b>{NAME OF INSTITUTION}, {PLACE OF INSTITUTION}, {DISTRICT}.</b>"
+          "template": "The Academic Council of {COUNCIL_TITLE}, having duly examined <b>{NAME OF STUDENT}</b> during and after <b>{DURATION OF COURSE}</b> months of study on the prescribed curriculum, and having found the candidate’s performance to be in Grade <b>{GRADE}</b>, has pleasure in recognising this attainment with the award of this Advanced Certificate in <b>{NAME OF COURSE}</b>. Given under our hand and seal on this, the <b>{DATE}</b>, at <b>{NAME OF INSTITUTION}, {PLACE OF INSTITUTION}, {DISTRICT}.</b>"
         }
+      }
+    },
+    "hall_ticket": {
+      "filter_column": "NAME OF PROJECT",
+      "required_columns": [
+        "REG NUMBER",
+        "NAME OF STUDENT",
+        "NAME OF PROJECT",
+        "NAME OF COURSE",
+        "NAME OF INSTITUTION",
+        "EXAM CENTRE",
+        "EXAM DATE",
+        "EXAM TIME"
+      ],
+      "default_orientation": "portrait",
+      "default_page_size": {
+        "width": 210,
+        "height": 297,
+        "unit": "mm"
+      },
+      "font": {
+        "family": "DejaVuSans",
+        "fallback": "DejaVuSans"
+      },
+      "layout": {
+        "photo_box": {
+          "x_mm": 155,
+          "y_mm": 205,
+          "width_mm": 35,
+          "height_mm": 45,
+          "draw_in_final": false
+        },
+        "fields": [
+          {
+            "column": "REG NUMBER",
+            "x_mm": 55,
+            "y_mm": 240,
+            "font_size": 12,
+            "align": "left",
+            "bold": true
+          },
+          {
+            "column": "NAME OF STUDENT",
+            "x_mm": 55,
+            "y_mm": 228,
+            "font_size": 12,
+            "align": "left",
+            "bold": true
+          },
+          {
+            "column": "NAME OF COURSE",
+            "x_mm": 55,
+            "y_mm": 216,
+            "font_size": 11,
+            "align": "left",
+            "bold": false
+          },
+          {
+            "column": "NAME OF INSTITUTION",
+            "x_mm": 55,
+            "y_mm": 204,
+            "font_size": 11,
+            "align": "left",
+            "bold": false
+          },
+          {
+            "column": "EXAM CENTRE",
+            "x_mm": 55,
+            "y_mm": 192,
+            "font_size": 11,
+            "align": "left",
+            "bold": false
+          },
+          {
+            "column": "EXAM DATE",
+            "x_mm": 55,
+            "y_mm": 180,
+            "font_size": 11,
+            "align": "left",
+            "bold": false
+          },
+          {
+            "column": "EXAM TIME",
+            "x_mm": 120,
+            "y_mm": 180,
+            "font_size": 11,
+            "align": "left",
+            "bold": false
+          }
+        ]
+      }
+    },
+    "mark_list": {
+      "filter_column": "NAME OF PROJECT",
+      "grouped_by": "REG NUMBER",
+      "required_columns": [
+        "REG NUMBER",
+        "NAME OF STUDENT",
+        "NAME OF PROJECT",
+        "NAME OF COURSE",
+        "NAME OF INSTITUTION",
+        "SUBJECT",
+        "MAX MARKS",
+        "MARKS OBTAINED",
+        "RESULT"
+      ],
+      "default_orientation": "portrait",
+      "default_page_size": {
+        "width": 210,
+        "height": 297,
+        "unit": "mm"
+      },
+      "font": {
+        "family": "DejaVuSans",
+        "fallback": "DejaVuSans"
+      },
+      "layout": {
+        "fields": [
+          {
+            "column": "REG NUMBER",
+            "x_mm": 55,
+            "y_mm": 235,
+            "font_size": 11,
+            "align": "left",
+            "bold": true
+          },
+          {
+            "column": "NAME OF STUDENT",
+            "x_mm": 55,
+            "y_mm": 225,
+            "font_size": 11,
+            "align": "left",
+            "bold": true
+          },
+          {
+            "column": "NAME OF COURSE",
+            "x_mm": 55,
+            "y_mm": 215,
+            "font_size": 11,
+            "align": "left",
+            "bold": false
+          },
+          {
+            "column": "NAME OF INSTITUTION",
+            "x_mm": 55,
+            "y_mm": 205,
+            "font_size": 11,
+            "align": "left",
+            "bold": false
+          }
+        ],
+        "table_frame": {
+          "x_mm": 20,
+          "y_mm": 185,
+          "row_height_mm": 8,
+          "font_size": 10,
+          "show_borders": false,
+          "columns": [
+            {
+              "column": "SUBJECT",
+              "width_mm": 95,
+              "align": "left"
+            },
+            {
+              "column": "MAX MARKS",
+              "width_mm": 25,
+              "align": "center"
+            },
+            {
+              "column": "MARKS OBTAINED",
+              "width_mm": 25,
+              "align": "center"
+            },
+            {
+              "column": "RESULT",
+              "width_mm": 25,
+              "align": "center"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "profiles": [
+    {
+      "id": "smartx_certificate",
+      "doc_type": "certificate",
+      "board": "Smart-X",
+      "project_code": "SMARTX",
+      "name": "Smart-X Certificate",
+      "council_title": "Smart - X, (Vocational Training Organization)",
+      "default_template": "smartx_cert_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
       }
     },
     {
       "id": "kifd_certificate",
+      "doc_type": "certificate",
+      "board": "KIFD",
+      "project_code": "KIFD",
       "name": "KIFD Certificate",
-      "filter_column": "NAME OF PROJECT",
-      "target_courses": ["KIFD", "kifd"],
-      "required_columns": [
-        "REG NUMBER",
-        "NAME OF STUDENT",
-        "NAME OF PROJECT",
-        "NAME OF COURSE",
-        "DURATION OF COURSE",
-        "NAME OF INSTITUTION",
-        "PLACE OF INSTITUTION",
-        "DISTRICT"
-      ],
-      "default_orientation": "landscape",
-      "default_page_size": { "width": 297, "height": 210, "unit": "mm" },
-      "default_template": "kifd_blank.png",
-      "overrides": { "template_image": null, "orientation": null },
-      "layout": {
-        "reg_number": { "x_mm": 25, "y_mm": 180, "font_size": 11, "align": "left" },
-        "body_frame": {
-          "x_mm": 35,
-          "y_mm": 55,
-          "width_mm": 227,
-          "height_mm": 90,
-          "font_size": 14,
-          "leading": 22,
-          "align": "justify",
-          "template": "The Academic Council of KIFD (Kerala Institute of Fashion Designing) having duly examined <b>{NAME OF STUDENT}</b> during and after <b>{DURATION OF COURSE}</b> months of study on the specified curriculum and having found the candidate's performance to be <b>A</b> have pleasure in recognising this attainment with the award of this advanced certificate in <b>{NAME OF COURSE}</b> given under our hand and seal on this, the <b>26th December 2026</b> at <b>{NAME OF INSTITUTION}, {PLACE OF INSTITUTION}, {DISTRICT}.</b>"
-        }
+      "council_title": "KIFD (Kerala Institute of Fashion Designing)",
+      "default_template": "kifd_cert_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
       }
     },
     {
       "id": "kibc_certificate",
+      "doc_type": "certificate",
+      "board": "KIBC",
+      "project_code": "KIBC",
       "name": "KIBC Certificate",
-      "filter_column": "NAME OF PROJECT",
-      "target_courses": ["KIBC", "kibc"],
-      "required_columns": [
-        "REG NUMBER",
-        "NAME OF STUDENT",
-        "NAME OF PROJECT",
-        "NAME OF COURSE",
-        "DURATION OF COURSE",
-        "NAME OF INSTITUTION",
-        "PLACE OF INSTITUTION",
-        "DISTRICT"
-      ],
-      "default_orientation": "landscape",
-      "default_page_size": { "width": 297, "height": 210, "unit": "mm" },
-      "default_template": "kibc_blank.png",
-      "overrides": { "template_image": null, "orientation": null },
-      "layout": {
-        "reg_number": { "x_mm": 25, "y_mm": 180, "font_size": 11, "align": "left" },
-        "body_frame": {
-          "x_mm": 35,
-          "y_mm": 55,
-          "width_mm": 227,
-          "height_mm": 90,
-          "font_size": 14,
-          "leading": 22,
-          "align": "justify",
-          "template": "The Academic Council of KIBC (Kerala Institute of Beauty and Cosmetology) having duly examined <b>{NAME OF STUDENT}</b> during and after <b>{DURATION OF COURSE}</b> months of study on the specified curriculum and having found the candidate's performance to be <b>A</b> have pleasure in recognising this attainment with the award of this advanced certificate in <b>{NAME OF COURSE}</b> given under our hand and seal on this, the <b>26th December 2026</b> at <b>{NAME OF INSTITUTION}, {PLACE OF INSTITUTION}, {DISTRICT}.</b>"
-        }
+      "council_title": "KIBC (Kerala Institute of Beauty and Cosmetology)",
+      "default_template": "kibc_cert_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
       }
     },
     {
       "id": "ittm_certificate",
+      "doc_type": "certificate",
+      "board": "ITTM",
+      "project_code": "ITTM",
       "name": "ITTM Certificate",
-      "filter_column": "NAME OF PROJECT",
-      "target_courses": ["ITTM", "ittm"],
-      "required_columns": [
-        "REG NUMBER",
-        "NAME OF STUDENT",
-        "NAME OF PROJECT",
-        "NAME OF COURSE",
-        "DURATION OF COURSE",
-        "NAME OF INSTITUTION",
-        "PLACE OF INSTITUTION",
-        "DISTRICT"
-      ],
-      "default_orientation": "landscape",
-      "default_page_size": { "width": 297, "height": 210, "unit": "mm" },
-      "default_template": "ittm_blank.png",
-      "overrides": { "template_image": null, "orientation": null },
-      "layout": {
-        "reg_number": { "x_mm": 25, "y_mm": 180, "font_size": 11, "align": "left" },
-        "body_frame": {
-          "x_mm": 35,
-          "y_mm": 55,
-          "width_mm": 227,
-          "height_mm": 90,
-          "font_size": 14,
-          "leading": 22,
-          "align": "justify",
-          "template": "The Academic Council of ITTM (Teachers Training and Management) having duly examined <b>{NAME OF STUDENT}</b> during and after <b>{DURATION OF COURSE}</b> months of study on the specified curriculum and having found the candidate's performance to be <b>A</b> have pleasure in recognising this attainment with the award of this advanced certificate in <b>{NAME OF COURSE}</b> given under our hand and seal on this, the <b>26th December 2026</b> at <b>{NAME OF INSTITUTION}, {PLACE OF INSTITUTION}, {DISTRICT}.</b>"
-        }
+      "council_title": "ITTM (Teachers Training and Management)",
+      "default_template": "ittm_cert_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
+      }
+    },
+    {
+      "id": "smartx_hall_ticket",
+      "doc_type": "hall_ticket",
+      "board": "Smart-X",
+      "project_code": "SMARTX",
+      "name": "Smart-X Hall Ticket",
+      "default_template": "smartx_ht_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
+      }
+    },
+    {
+      "id": "kifd_hall_ticket",
+      "doc_type": "hall_ticket",
+      "board": "KIFD",
+      "project_code": "KIFD",
+      "name": "KIFD Hall Ticket",
+      "default_template": "kifd_ht_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
+      }
+    },
+    {
+      "id": "kibc_hall_ticket",
+      "doc_type": "hall_ticket",
+      "board": "KIBC",
+      "project_code": "KIBC",
+      "name": "KIBC Hall Ticket",
+      "default_template": "kibc_ht_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
+      }
+    },
+    {
+      "id": "ittm_hall_ticket",
+      "doc_type": "hall_ticket",
+      "board": "ITTM",
+      "project_code": "ITTM",
+      "name": "ITTM Hall Ticket",
+      "default_template": "ittm_ht_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
+      }
+    },
+    {
+      "id": "smartx_mark_list",
+      "doc_type": "mark_list",
+      "board": "Smart-X",
+      "project_code": "SMARTX",
+      "name": "Smart-X Mark List",
+      "default_template": "smartx_ml_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
+      }
+    },
+    {
+      "id": "kifd_mark_list",
+      "doc_type": "mark_list",
+      "board": "KIFD",
+      "project_code": "KIFD",
+      "name": "KIFD Mark List",
+      "default_template": "kifd_ml_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
+      }
+    },
+    {
+      "id": "kibc_mark_list",
+      "doc_type": "mark_list",
+      "board": "KIBC",
+      "project_code": "KIBC",
+      "name": "KIBC Mark List",
+      "default_template": "kibc_ml_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
+      }
+    },
+    {
+      "id": "ittm_mark_list",
+      "doc_type": "mark_list",
+      "board": "ITTM",
+      "project_code": "ITTM",
+      "name": "ITTM Mark List",
+      "default_template": "ittm_ml_blank.png",
+      "overrides": {
+        "template_image": null,
+        "orientation": null
       }
     }
   ]

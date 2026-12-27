@@ -1,5 +1,6 @@
 import json
 import shutil
+from copy import deepcopy
 from pathlib import Path
 from platformdirs import user_data_dir
 
@@ -31,3 +32,19 @@ def save_json(filename: str, data: dict) -> None:
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
     tmp.replace(target)
+
+def get_resolved_profiles() -> list[dict]:
+    """Merge each profile with its doc_type_defaults and inject council_title."""
+    data = load_json("profiles.json")
+    defaults_map = data.get("doc_type_defaults", {})
+    resolved = []
+    for prof in data.get("profiles", []):
+        base = deepcopy(defaults_map.get(prof["doc_type"], {}))
+        merged = {**base, **prof}
+        if "council_title" in prof and "body_frame" in merged.get("layout", {}):
+            merged["layout"]["body_frame"]["template"] = (
+                merged["layout"]["body_frame"]["template"]
+                .replace("{COUNCIL_TITLE}", prof["council_title"])
+            )
+        resolved.append(merged)
+    return resolved
