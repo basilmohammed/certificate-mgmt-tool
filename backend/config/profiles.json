@@ -1,0 +1,136 @@
+{
+  "profiles": [
+    {
+      "id": "smartx_certificate",
+      "name": "Smart-X Certificate",
+      "filter_column": "NAME OF PROJECT",
+      "target_courses": ["SMARTX", "Smart-X", "Smart X", "smartx", "smart-x", "SMARTX"],
+      "required_columns": [
+        "REG NUMBER",
+        "NAME OF STUDENT",
+        "NAME OF PROJECT",
+        "NAME OF COURSE",
+        "DURATION OF COURSE",
+        "NAME OF INSTITUTION",
+        "PLACE OF INSTITUTION",
+        "DISTRICT"
+      ],
+      "default_orientation": "landscape",
+      "default_page_size": { "width": 297, "height": 210, "unit": "mm" },
+      "default_template": "smartx_blank.png",
+      "overrides": { "template_image": null, "orientation": null },
+      "layout": {
+        "reg_number": { "x_mm": 25, "y_mm": 180, "font_size": 11, "align": "left" },
+        "body_frame": {
+          "x_mm": 35,
+          "y_mm": 55,
+          "width_mm": 227,
+          "height_mm": 90,
+          "font_size": 14,
+          "leading": 22,
+          "align": "justify",
+          "template": "The Academic Council of Smart - X, (Vocational Training Organization) having duly examined <b>{NAME OF STUDENT}</b> during and after <b>{DURATION OF COURSE}</b> months of study on the specified curriculum and having found the candidate's performance to be <b>A</b> have pleasure in recognising this attainment with the award of this advanced certificate in <b>{NAME OF COURSE}</b> given under our hand and seal on this, the <b>26th December 2026</b> at <b>{NAME OF INSTITUTION}, {PLACE OF INSTITUTION}, {DISTRICT}.</b>"
+        }
+      }
+    },
+    {
+      "id": "kifd_certificate",
+      "name": "KIFD Certificate",
+      "filter_column": "NAME OF PROJECT",
+      "target_courses": ["KIFD", "kifd"],
+      "required_columns": [
+        "REG NUMBER",
+        "NAME OF STUDENT",
+        "NAME OF PROJECT",
+        "NAME OF COURSE",
+        "DURATION OF COURSE",
+        "NAME OF INSTITUTION",
+        "PLACE OF INSTITUTION",
+        "DISTRICT"
+      ],
+      "default_orientation": "landscape",
+      "default_page_size": { "width": 297, "height": 210, "unit": "mm" },
+      "default_template": "kifd_blank.png",
+      "overrides": { "template_image": null, "orientation": null },
+      "layout": {
+        "reg_number": { "x_mm": 25, "y_mm": 180, "font_size": 11, "align": "left" },
+        "body_frame": {
+          "x_mm": 35,
+          "y_mm": 55,
+          "width_mm": 227,
+          "height_mm": 90,
+          "font_size": 14,
+          "leading": 22,
+          "align": "justify",
+          "template": "The Academic Council of KIFD (Kerala Institute of Fashion Designing) having duly examined <b>{NAME OF STUDENT}</b> during and after <b>{DURATION OF COURSE}</b> months of study on the specified curriculum and having found the candidate's performance to be <b>A</b> have pleasure in recognising this attainment with the award of this advanced certificate in <b>{NAME OF COURSE}</b> given under our hand and seal on this, the <b>26th December 2026</b> at <b>{NAME OF INSTITUTION}, {PLACE OF INSTITUTION}, {DISTRICT}.</b>"
+        }
+      }
+    },
+    {
+      "id": "kibc_certificate",
+      "name": "KIBC Certificate",
+      "filter_column": "NAME OF PROJECT",
+      "target_courses": ["KIBC", "kibc"],
+      "required_columns": [
+        "REG NUMBER",
+        "NAME OF STUDENT",
+        "NAME OF PROJECT",
+        "NAME OF COURSE",
+        "DURATION OF COURSE",
+        "NAME OF INSTITUTION",
+        "PLACE OF INSTITUTION",
+        "DISTRICT"
+      ],
+      "default_orientation": "landscape",
+      "default_page_size": { "width": 297, "height": 210, "unit": "mm" },
+      "default_template": "kibc_blank.png",
+      "overrides": { "template_image": null, "orientation": null },
+      "layout": {
+        "reg_number": { "x_mm": 25, "y_mm": 180, "font_size": 11, "align": "left" },
+        "body_frame": {
+          "x_mm": 35,
+          "y_mm": 55,
+          "width_mm": 227,
+          "height_mm": 90,
+          "font_size": 14,
+          "leading": 22,
+          "align": "justify",
+          "template": "The Academic Council of KIBC (Kerala Institute of Beauty and Cosmetology) having duly examined <b>{NAME OF STUDENT}</b> during and after <b>{DURATION OF COURSE}</b> months of study on the specified curriculum and having found the candidate's performance to be <b>A</b> have pleasure in recognising this attainment with the award of this advanced certificate in <b>{NAME OF COURSE}</b> given under our hand and seal on this, the <b>26th December 2026</b> at <b>{NAME OF INSTITUTION}, {PLACE OF INSTITUTION}, {DISTRICT}.</b>"
+        }
+      }
+    },
+    {
+      "id": "ittm_certificate",
+      "name": "ITTM Certificate",
+      "filter_column": "NAME OF PROJECT",
+      "target_courses": ["ITTM", "ittm"],
+      "required_columns": [
+        "REG NUMBER",
+        "NAME OF STUDENT",
+        "NAME OF PROJECT",
+        "NAME OF COURSE",
+        "DURATION OF COURSE",
+        "NAME OF INSTITUTION",
+        "PLACE OF INSTITUTION",
+        "DISTRICT"
+      ],
+      "default_orientation": "landscape",
+      "default_page_size": { "width": 297, "height": 210, "unit": "mm" },
+      "default_template": "ittm_blank.png",
+      "overrides": { "template_image": null, "orientation": null },
+      "layout": {
+        "reg_number": { "x_mm": 25, "y_mm": 180, "font_size": 11, "align": "left" },
+        "body_frame": {
+          "x_mm": 35,
+          "y_mm": 55,
+          "width_mm": 227,
+          "height_mm": 90,
+          "font_size": 14,
+          "leading": 22,
+          "align": "justify",
+          "template": "The Academic Council of ITTM (Teachers Training and Management) having duly examined <b>{NAME OF STUDENT}</b> during and after <b>{DURATION OF COURSE}</b> months of study on the specified curriculum and having found the candidate's performance to be <b>A</b> have pleasure in recognising this attainment with the award of this advanced certificate in <b>{NAME OF COURSE}</b> given under our hand and seal on this, the <b>26th December 2026</b> at <b>{NAME OF INSTITUTION}, {PLACE OF INSTITUTION}, {DISTRICT}.</b>"
+        }
+      }
+    }
+  ]
+}
